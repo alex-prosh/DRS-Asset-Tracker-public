@@ -30,7 +30,7 @@
 #define API_KEY "AIzaSyAslIr0r8oYXG4er2bbwsHgLBUZrH0Iq60"
 
 // Insert RTDB URLefine the RTDB URL */
-#define DATABASE_URL "https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json" 
+#define DATABASE_URL "https://drs-asset-tracker-default-rtdb.firebaseio.com/" 
 
 //Define Firebase Data object
 FirebaseData fbdo;
