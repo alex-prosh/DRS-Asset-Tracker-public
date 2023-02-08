@@ -23,14 +23,14 @@
 #include "addons/RTDBHelper.h"
 
 // Insert your network credentials
-#define WIFI_SSID "REPLACE_WITH_YOUR_SSID"
-#define WIFI_PASSWORD "REPLACE_WITH_YOUR_PASSWORD"
+#define WIFI_SSID "NETGEAR89"
+#define WIFI_PASSWORD "chummysheep003"
 
 // Insert Firebase project API Key
 #define API_KEY "AIzaSyAslIr0r8oYXG4er2bbwsHgLBUZrH0Iq60"
 
 // Insert RTDB URLefine the RTDB URL */
-// #define DATABASE_URL "REPLACE_WITH_YOUR_FIREBASE_DATABASE_URL" 
+#define DATABASE_URL "https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json" 
 
 //Define Firebase Data object
 FirebaseData fbdo;
@@ -59,7 +59,7 @@ void setup(){
   config.api_key = API_KEY;
 
   /* Assign the RTDB URL (required) */
-  // config.database_url = DATABASE_URL;
+  config.database_url = DATABASE_URL;
 
   /* Sign up */
   if (Firebase.signUp(&config, &auth, "", "")){
