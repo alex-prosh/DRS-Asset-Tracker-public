@@ -23,8 +23,8 @@
 #include "addons/RTDBHelper.h"
 
 // Insert your network credentials
-#define WIFI_SSID "NETGEAR89"
-#define WIFI_PASSWORD "chummysheep003"
+#define WIFI_SSID "Jaden's iPhone (2)"
+#define WIFI_PASSWORD "poggiezz"
 
 // Insert Firebase project API Key
 #define API_KEY "AIzaSyAslIr0r8oYXG4er2bbwsHgLBUZrH0Iq60"
