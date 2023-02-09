@@ -8,6 +8,7 @@
   Based in the RTDB Basic Example by Firebase-ESP-Client library by mobizt
   https://github.com/mobizt/Firebase-ESP-Client/blob/main/examples/RTDB/Basic/Basic.ino
 */
+
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include "esp_wpa2.h"
@@ -44,8 +45,8 @@ FirebaseConfig config;
 unsigned long sendDataPrevMillis = 0;
 int count = 0;
 bool signupOK = false;
-#define EAP_IDENTITY "CHANGE TO STUDENT ID HERE" //if connecting from another corporation, use identity@organisation.domain in Eduroam 
-#define EAP_PASSWORD "CHANGE TO PASSWORD" //your custom password
+#define EAP_IDENTITY "" //if connecting from another corporation, use identity@organisation.domain in Eduroam 
+#define EAP_PASSWORD "" //your custom password
 const char* ssid = "School"; // don't change
 int counter = 0;
 const char* test_root_ca= \
@@ -73,7 +74,7 @@ const char* test_root_ca= \
 "-----END CERTIFICATE-----\n";
 void setup(){
   Serial.begin(115200);
-  delay(10);v
+  delay(10);
   Serial.println();
   Serial.print("Connecting to network: ");
   Serial.println(ssid);
@@ -120,7 +121,7 @@ void setup(){
 }
 
 void loop(){
-  if (Firebase.ready() && signupOK && (millis() - sendDataPrevMillis > 15000 || sendDataPrevMillis == 0)){
+  if (Firebase.ready() && signupOK && (millis() - sendDataPrevMillis > 5000 || sendDataPrevMillis == 0)){
     sendDataPrevMillis = millis();
     // Write an Int number on the database path test/int
     if (Firebase.RTDB.setInt(&fbdo, "test/int", count)){
@@ -136,6 +137,17 @@ void loop(){
     
     // Write an Float number on the database path test/float
     if (Firebase.RTDB.setFloat(&fbdo, "test/float", 0.01 + random(0,100))){
+      Serial.println("PASSED");
+      Serial.println("PATH: " + fbdo.dataPath());
+      Serial.println("TYPE: " + fbdo.dataType());
+    }
+    else {
+      Serial.println("FAILED");
+      Serial.println("REASON: " + fbdo.errorReason());
+    }
+
+
+    if (Firebase.RTDB.set(&fbdo, "Assets/1/Date acquired", random(1, 28))){
       Serial.println("PASSED");
       Serial.println("PATH: " + fbdo.dataPath());
       Serial.println("TYPE: " + fbdo.dataType());
