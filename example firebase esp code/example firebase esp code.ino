@@ -8,7 +8,6 @@
   Based in the RTDB Basic Example by Firebase-ESP-Client library by mobizt
   https://github.com/mobizt/Firebase-ESP-Client/blob/main/examples/RTDB/Basic/Basic.ino
 */
-
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include "esp_wpa2.h"
@@ -39,14 +38,20 @@
 //Define Firebase Data object
 FirebaseData fbdo;
 
+
+
+ENABLE_RTDB
+
 FirebaseAuth auth;
 FirebaseConfig config;
+
+unsigned long dataMillis = 0;
 
 unsigned long sendDataPrevMillis = 0;
 int count = 0;
 bool signupOK = false;
-#define EAP_IDENTITY "" //if connecting from another corporation, use identity@organisation.domain in Eduroam 
-#define EAP_PASSWORD "" //your custom password
+#define EAP_IDENTITY "CHANGE TO STUDENT ID HERE" //if connecting from another corporation, use identity@organisation.domain in Eduroam 
+#define EAP_PASSWORD "CHANGE TO PASSWORD" //your custom password
 const char* ssid = "School"; // don't change
 int counter = 0;
 const char* test_root_ca= \
@@ -98,6 +103,8 @@ void setup(){
   Serial.println("IP address set: "); 
   Serial.println(WiFi.localIP()); //print LAN IP
 
+  Serial.printf("Firebase Client v%s\n\n", FIREBASE_CLIENT_VERSION);
+
   /* Assign the api key (required) */
   config.api_key = API_KEY;
 
@@ -116,45 +123,122 @@ void setup(){
   /* Assign the callback function for the long running token generation task */
   config.token_status_callback = tokenStatusCallback; //see addons/TokenHelper.h
   
+
+  // Limit the size of response payload to be collected in FirebaseData
+  fbdo.setResponseSize(2048);
+
   Firebase.begin(&config, &auth);
   Firebase.reconnectWiFi(true);
 }
 
 void loop(){
-  if (Firebase.ready() && signupOK && (millis() - sendDataPrevMillis > 5000 || sendDataPrevMillis == 0)){
-    sendDataPrevMillis = millis();
-    // Write an Int number on the database path test/int
-    if (Firebase.RTDB.setInt(&fbdo, "test/int", count)){
-      Serial.println("PASSED");
-      Serial.println("PATH: " + fbdo.dataPath());
-      Serial.println("TYPE: " + fbdo.dataType());
+ // Firebase.ready() should be called repeatedly to handle authentication tasks.
+
+    if (Firebase.ready() && (millis() - dataMillis > 60000 || dataMillis == 0))
+    {
+        dataMillis = millis();
+        count++;
+
+        Serial.print("Batch write documents... ");
+
+        // The dyamic array of write object fb_esp_firestore_document_write_t.
+        std::vector<struct fb_esp_firestore_document_write_t> writes;
+
+        // A write object that will be written to the document.
+        struct fb_esp_firestore_document_write_t update_write;
+
+        // Set the write object write operation type.
+        // fb_esp_firestore_document_write_type_update,
+        // fb_esp_firestore_document_write_type_delete,
+        // fb_esp_firestore_document_write_type_transform
+        update_write.type = fb_esp_firestore_document_write_type_update;
+
+        // Set the document content to write (transform)
+
+        FirebaseJson content;
+        String documentPath = "test_collection/test_document_map_value";
+        String documentPath2 = "test_collection/test_document_timestamp";
+
+        content.set("fields/myMap/mapValue/fields/key" + String(count) + "/mapValue/fields/name/stringValue", "value" + String(count));
+        content.set("fields/myMap/mapValue/fields/key" + String(count) + "/mapValue/fields/count/stringValue", String(count));
+        // Set the update document content
+        update_write.update_document_content = content.raw();
+
+        update_write.update_masks = "myMap.key" + String(count);
+
+        // Set the update document path
+        update_write.update_document_path = documentPath.c_str();
+
+        // Add a write object to a write array.
+        writes.push_back(update_write);
+
+        // A write object that will be written to the document.
+        struct fb_esp_firestore_document_write_t transform_write;
+
+        // Set the write object write operation type.
+        // fb_esp_firestore_document_write_type_update,
+        // fb_esp_firestore_document_write_type_delete,
+        // fb_esp_firestore_document_write_type_transform
+        transform_write.type = fb_esp_firestore_document_write_type_transform;
+
+        // Set the document path of document to write (transform)
+        transform_write.document_transform.transform_document_path = documentPath2;
+
+        // Set a transformation of a field of the document.
+        struct fb_esp_firestore_document_write_field_transforms_t field_transforms;
+
+        // Set field path to write.
+        field_transforms.fieldPath = "myTime";
+
+        // Set the transformation type.
+        // fb_esp_firestore_transform_type_set_to_server_value,
+        // fb_esp_firestore_transform_type_increment,
+        // fb_esp_firestore_transform_type_maaximum,
+        // fb_esp_firestore_transform_type_minimum,
+        // fb_esp_firestore_transform_type_append_missing_elements,
+        // fb_esp_firestore_transform_type_remove_all_from_array
+        field_transforms.transform_type = fb_esp_firestore_transform_type_set_to_server_value;
+
+        // Set the transformation content, server value for this case.
+        // See https://firebase.google.com/docs/firestore/reference/rest/v1/Write#servervalue
+        field_transforms.transform_content = "REQUEST_TIME"; // set timestamp to timestamp field
+
+        // Add a field transformation object to a write object.
+        transform_write.document_transform.field_transforms.push_back(field_transforms);
+
+        // Add a write object to a write array.
+        writes.push_back(transform_write);
+
+        if (Firebase.Firestore.batchWriteDocuments(&fbdo, FIREBASE_PROJECT_ID, "" /* databaseId can be (default) or empty */, writes /* dynamic array of fb_esp_firestore_document_write_t */, nullptr /* labels */))
+            Serial.printf("ok\n%s\n\n", fbdo.payload().c_str());
+        else
+            Serial.println(fbdo.errorReason());
     }
-    else {
-      Serial.println("FAILED");
-      Serial.println("REASON: " + fbdo.errorReason());
-    }
-    count++;
+
+
+  // if (Firebase.ready() && signupOK && (millis() - sendDataPrevMillis > 15000 || sendDataPrevMillis == 0)){
+  //   sendDataPrevMillis = millis();
+  //   // Write an Int number on the database path test/int
+  //   if (Firebase.RTDB.setInt(&fbdo, "test/int", count)){
+  //     Serial.println("PASSED");
+  //     Serial.println("PATH: " + fbdo.dataPath());
+  //     Serial.println("TYPE: " + fbdo.dataType());
+  //   }
+  //   else {
+  //     Serial.println("FAILED");
+  //     Serial.println("REASON: " + fbdo.errorReason());
+  //   }
+  //   count++;
     
-    // Write an Float number on the database path test/float
-    if (Firebase.RTDB.setFloat(&fbdo, "test/float", 0.01 + random(0,100))){
-      Serial.println("PASSED");
-      Serial.println("PATH: " + fbdo.dataPath());
-      Serial.println("TYPE: " + fbdo.dataType());
-    }
-    else {
-      Serial.println("FAILED");
-      Serial.println("REASON: " + fbdo.errorReason());
-    }
-
-
-    if (Firebase.RTDB.set(&fbdo, "Assets/1/Date acquired", random(1, 28))){
-      Serial.println("PASSED");
-      Serial.println("PATH: " + fbdo.dataPath());
-      Serial.println("TYPE: " + fbdo.dataType());
-    }
-    else {
-      Serial.println("FAILED");
-      Serial.println("REASON: " + fbdo.errorReason());
-    }
-  }
+  //   // Write an Float number on the database path test/float
+  //   if (Firebase.RTDB.setFloat(&fbdo, "test/float", 0.01 + random(0,100))){
+  //     Serial.println("PASSED");
+  //     Serial.println("PATH: " + fbdo.dataPath());
+  //     Serial.println("TYPE: " + fbdo.dataType());
+  //   }
+  //   else {
+  //     Serial.println("FAILED");
+  //     Serial.println("REASON: " + fbdo.errorReason());
+  //   }
+  // }
 }
