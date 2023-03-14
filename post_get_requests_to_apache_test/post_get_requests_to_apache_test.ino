@@ -12,8 +12,8 @@ std::string to_string(int i)
     return os.str();
 }
 
-const char* ssid       = "ASUS";
-const char* password   = "Assa1234.";
+const char* ssid       = "NETGEAR89";
+const char* password   = "chummysheep003";
 
 int i = 0;
 
@@ -40,7 +40,7 @@ void loop()
     http.begin(client, "http://192.168.1.219/post-data");
     http.addHeader("Content-Type", "application/json");
     
-    String data = "{\"key\": \"test, " + String(i++) + " hello world\"}";
+    String data = "{\"key\": \"test, " + String(i++) + " hello world from esp32\"}";
     int httpCode = http.POST(data);
     if (httpCode > 0) {
       String response = http.getString();

@@ -15,19 +15,32 @@
 #include <vector>
 #include <sstream>
 
+#include <WiFi.h>
+#include "time.h"
+#include "sntp.h"
+#include <string.h>
+#include <HTTPClient.h>
+#include <sstream>
+#include <ArduinoJson.h>
+#include <ESP32Time.h>
+
+
+
+
 // if you plan to use softserial:  initalize that here, else comment it out the 2 lines
 // #include <SoftwareSerial.h> //Used for transmitting to the device
 // SoftwareSerial softSerial(2, 3); //RX, TX
 
 // define the serial port to use (E.g. softSerial, Serial1 etc)
 #define NanoSerial Serial2
+#define READPOWER 1500
 
 /////////////////////////////////////////////////////////////
 /* define driver debug
  * 0 : no messages
  * 1 : request sending and receiving
 *////////////////////////////////////////////////////////////
-#define DEBUG 1
+#define DEBUG 0
 
 /////////////////////////////////////////////////////////////
 /* define Region for Nano to operate
@@ -39,24 +52,89 @@
  * REGION_NORTHAMERICA REGION_EUROPE    REGION_OPEN
 *////////////////////////////////////////////////////////////
 #define NANOREGION REGION_NORTHAMERICA
+#define SCANNERNAME "dev_test_scanner"
 
+#define WIFI_TIMEOUT_MS 30000
 //***************************************************
 //       NO CHANGES NEEDED BEYOND THIS POINT        *
 //***************************************************
 
+std::string to_string(int i)
+{
+    std::ostringstream os;
+    os << i;
+    return os.str();
+}
+
+
+const char* ssid       = "NETGEAR89";
+const char* password   = "chummysheep003";
+
+char jsonOutput[128];
+
+int t = 2000;
+std::map<std::string, int> last_seen;
+std::stringstream ss;
+HTTPClient http;
+WiFiClient client;
+
+ESP32Time rtc(-8 * 3600);  // offset in seconds GMT+1
 
 RFID nano; //Create instance
+
+void keepWiFiAlive(void * parameters) {
+  for (;;) {
+    if (WiFi.status() == WL_CONNECTED) {
+      vTaskDelay(10000 / portTICK_PERIOD_MS);
+      continue;
+    }
+
+    Serial.println("WiFI Disconnected, Attempting to reconnect...");
+    Serial.printf("Connecting to %s ", ssid);
+    WiFi.begin(ssid, password);
+    unsigned long startAttemptTime = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - startAttemptTime < WIFI_TIMEOUT_MS) {
+        vTaskDelay(500 / portTICK_PERIOD_MS);
+        Serial.print(".");
+    }
+
+    if (WiFi.status() == WL_CONNECTED) Serial.println(" CONNECTED");
+    else {
+      Serial.println(" FAILED");
+      vTaskDelay(30000 / portTICK_PERIOD_MS);
+    }
+  }
+}
 
 void setup()
 {
   Serial.begin(115200);
+
   while (!Serial); //Wait for the serial port to come online
 
-  Serial.println(F("Example1: constant read"));
+  xTaskCreatePinnedToCore(
+    keepWiFiAlive,
+    "Keep WiFI Alive",
+    5000,
+    NULL,
+    1,
+    NULL,
+    CONFIG_ARDUINO_RUNNING_CORE
+  );
+
+  // Serial.printf("Connecting to %s ", ssid);
+  // WiFi.begin(ssid, password);
+  // while (WiFi.status() != WL_CONNECTED) {
+  //     delay(500);
+  //     Serial.print(".");
+  // }
+  // Serial.println(" CONNECTED");
+
+  if (!syncTimeWithServer()) Serial.println("unable to sync with server");
 
   if (DEBUG) nano.enableDebugging(Serial);
 
-  if (setupNano(38400) == false) //Configure nano to run at 38400bps
+  if (setupNano(115200) == false) //Configure nano to run at baud rate
   {
     Serial.println(F("Module failed to respond. Please check wiring."));
     while (1); //Freeze!
@@ -64,30 +142,30 @@ void setup()
 
   nano.setRegion(NANOREGION); //Set to the right region
 
-  nano.setReadPower(2000); //5.00 dBm. Higher values may caues USB port to brown out
+  nano.setReadPower(READPOWER); //5.00 dBm. Higher values may caues USB port to brown out
   //Max Read TX Power is 27.00 dBm and may cause temperature-limit throttling
-
-  Serial.println(F("Press a key to begin scanning for tags."));
-  while (!Serial.available()); //Wait for user to send a character
-  Serial.read(); //Throw away the user's character
-
+  
   nano.startReading(); //Begin scanning for tags
 }
 
-int t = 2000;
-std::map<std::string, int> last_seen;
-std::stringstream ss;
+
+
+std::string mac = WiFi.macAddress().c_str();
+
+
 
 void loop()
 {
-
+  if (millis() % 10000 == 0) {
+    if (!syncTimeWithServer()) Serial.println("unable to sync with server");
+  }
   if (nano.check() == true) //Check to see if any new data has come in from module
   {
     byte responseType = nano.parseResponse(); //Break response into tag ID, RSSI, frequency, and timestamp
 
     if (responseType == RESPONSE_IS_KEEPALIVE)
     {
-      Serial.println(F("Scanning"));
+      Serial.print(F("S."));
     }
     else if (responseType == RESPONSE_IS_TAGFOUND) // we have found a tag!
     {
@@ -103,7 +181,7 @@ void loop()
 
       for (byte x = 0 ; x < tagEPCBytes ; x++)
       {
-        ss << std::to_string(nano.msg[31 + x]);
+        ss << std::uppercase << std::hex << (int)nano.msg[31 + x];
       }
       std::string id = ss.str();
 
@@ -113,18 +191,18 @@ void loop()
         return;
       }
 
-      for(const auto& elem : last_seen)
-      {
-        Serial.print("first val: ");
-        Serial.println(elem.first.c_str());
-        Serial.print("second val: ");
-        Serial.println(std::to_string(elem.second).c_str());
-      }
-      Serial.println(last_seen.count(id));
-      Serial.println(millis() - last_seen[id]);
+      // for(const auto& elem : last_seen)
+      // {
+      //   Serial.print("first val: ");
+      //   Serial.println(elem.first.c_str());
+      //   Serial.print("second val: ");
+      //   Serial.println(std::to_string(elem.second).c_str());
+      // }
+      // Serial.println(last_seen.count(id));
+      // Serial.println(millis() - last_seen[id]);
 
-      Serial.println(id.c_str());
-
+      // Serial.println(id.c_str());
+      Serial.println();
       Serial.print(F(" rssi["));
       Serial.print(rssi);
       Serial.print(F("]"));
@@ -150,7 +228,12 @@ void loop()
       Serial.println();
       Serial.println();
       last_seen[id] = millis();
-
+      // Serial.print("cur id is ");
+      // Serial.println(id.c_str());
+      // Serial.println(std::stoi(id));
+      if (WiFi.status() == WL_CONNECTED) {
+        sendToHTTP(id, mac);
+      }
     }
     else if (responseType == ERROR_CORRUPT_RESPONSE)
     {
@@ -163,6 +246,118 @@ void loop()
     }
   }
 }
+
+void printLocalTime()
+{
+  struct timeval tv;
+  if (gettimeofday(&tv, NULL)!= 0) {
+    Serial.println("Failed to obtain time");
+    return;
+  }
+  Serial.print("TimeVal-sec = ");
+  Serial.print(tv.tv_sec);
+  Serial.print(" ");
+  Serial.print("TimeVal-usec = ");
+  Serial.print(tv.tv_usec);
+  Serial.println();
+}
+
+void sendToHTTP(std::string id, std::string scannerID) {
+
+  http.begin(client, "http://10.0.0.5:5000/post-data");
+  http.addHeader("Content-Type", "application/json");
+  
+  // const size_t CAPACITY = JSON_OBJECT_SIZE(1);
+  StaticJsonDocument<128> doc;
+
+  // JsonObject object = doc.to<JsonObject>();
+  doc["scannerID"] = scannerID;
+  doc["epc"] = id;
+  doc["client_ts"] = rtc.getTime("%D %T");
+
+  serializeJson(doc, jsonOutput);
+
+  int httpCode = http.POST(String(jsonOutput));
+  if (httpCode > 0) {
+    String response = http.getString();
+    Serial.println(response);
+  } else {
+    Serial.println("Error sending request");
+  }
+  http.end();
+}
+
+bool syncTimeWithServer() {
+  if (WiFi.status() != WL_CONNECTED) return false;
+  StaticJsonDocument<96> doc;
+  unsigned long startTime = millis();
+  http.begin("http://10.0.0.5:5000/get-time");
+  int httpCode = http.GET();
+  if (httpCode == HTTP_CODE_OK) {
+    String response = http.getString();
+
+    // Parse the JSON response
+    DeserializationError error = deserializeJson(doc, response);
+
+    // Test if parsing succeeds.
+    if (error) {
+      Serial.print(F("deserializeJson() failed: "));
+      Serial.println(error.f_str());
+      return false;
+    }
+    unsigned long timeDelta = millis() - startTime;
+    long serverTime = doc["time"];
+    long adjustedTime = serverTime + timeDelta / (1000);
+    rtc.setTime(adjustedTime);
+    Serial.println("successful time sync ");
+    Serial.print(rtc.getDateTime()); 
+    return true;
+  } else Serial.println("unable to connect to HTTP server");
+  return false;
+}
+
+
+
+// bool syncTimeWithServer() {
+//   unsigned long startTime = millis();
+//   http.begin("http://10.0.0.5:5000/get-time");
+//   int httpCode = http.GET();
+//   if (httpCode == HTTP_CODE_OK) {
+//     String response = http.getString();
+
+//     // Parse the JSON response
+//     DynamicJsonDocument doc(1024);
+//     deserializeJson(doc, response);
+//     long serverTime = doc["time"];
+
+
+//     // Calculate the time difference between the esp32 and the server
+//     unsigned long deltaTime = (startTime - millis()) / 2;
+
+//     // if delay is too long restart process
+//     if (deltaTime > 3000) { 
+//       Serial.println("time sync with server took too long, Retrying...");
+//       return false; 
+//     }
+    
+//     // Calculate the server time in seconds with adjustment
+//     time_t finalTime = (serverTime + deltaTime) / 1000;
+
+//     // Set the time on the esp32's internal clock
+//     struct timeval tv;
+//     tv.tv_sec = finalTime;
+//     tv.tv_usec = 0;
+//     settimeofday(&tv, NULL);
+    
+//     Serial.println();
+//     Serial.print("Time set successfully (delta = ");
+//     Serial.print(deltaTime);
+//     Serial.println(")");
+//   } else {
+//     Serial.println("Failed to fetch time");
+//   }
+//   http.end();
+// }
 
 
 //Gracefully handles a reader that is already configured and already reading continuously
@@ -212,4 +407,8 @@ boolean setupNano(long baudRate)
 
   return (true); //We are ready to rock
 }
+
+
+
+
 
