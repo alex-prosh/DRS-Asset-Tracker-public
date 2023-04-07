@@ -33,7 +33,7 @@
 
 // define the serial port to use (E.g. softSerial, Serial1 etc)
 #define NanoSerial Serial2
-#define READPOWER 1500
+#define READPOWER 500
 
 /////////////////////////////////////////////////////////////
 /* define driver debug
@@ -55,9 +55,19 @@
 #define SCANNERNAME "dev_test_scanner"
 
 #define WIFI_TIMEOUT_MS 30000
+
+#define redPin 12
+#define greenPin 14
+#define bluePin 27
 //***************************************************
 //       NO CHANGES NEEDED BEYOND THIS POINT        *
 //***************************************************
+
+long ledStart;
+long hold = 0;
+bool rfidConnected = false;
+int curRed = 0, curBlue = 0, curGreen = 0;
+
 
 std::string to_string(int i)
 {
@@ -82,13 +92,38 @@ ESP32Time rtc(-8 * 3600);  // offset in seconds GMT+1
 
 RFID nano; //Create instance
 
+bool RFIDWorking;
+bool WiFiWorking;
+
+void blinkLED(void * parameters) {
+  for (;;) {
+    if (millis() % 1000) {
+      nano.getVersion();
+      RFIDWorking = nano.msg[0] == ALL_GOOD;
+      WiFiWorking = WiFi.status() == WL_CONNECTED;
+    }
+
+    if (RFIDWorking) {
+      if (!WiFiWorking) {
+        blinkColor(0, 0, 255, 1000);        
+      } else {
+        setColor(0, 255, 0);
+      }
+    } else {
+      blinkColor(255, 0, 0, 1000);
+    }
+  }
+}
+
 void keepWiFiAlive(void * parameters) {
   for (;;) {
     if (WiFi.status() == WL_CONNECTED) {
       vTaskDelay(10000 / portTICK_PERIOD_MS);
+      WiFiWorking = true;
       continue;
     }
 
+    WiFiWorking = false;
     Serial.println("WiFI Disconnected, Attempting to reconnect...");
     Serial.printf("Connecting to %s ", ssid);
     WiFi.begin(ssid, password);
@@ -106,8 +141,34 @@ void keepWiFiAlive(void * parameters) {
   }
 }
 
+void setColor(int r, int g, int b) {
+  if (r != curRed) analogWrite(redPin, r);
+  if (g != curGreen) analogWrite(greenPin, g);
+  if (b != curBlue) analogWrite(bluePin, b);
+
+  curRed = r;
+  curGreen = g;
+  curBlue = b;
+}
+
+void blinkColor(int r, int g, int b, int mills) {
+  if (millis() % mills < mills/2) {
+    setColor(r, g, b);
+  } else resetLED();
+}
+
+void resetLED() {
+  setColor(0, 0, 0);
+}
+
 void setup()
 {
+  pinMode(redPin, OUTPUT);
+  pinMode(greenPin, OUTPUT);
+  pinMode(bluePin, OUTPUT);
+
+  setColor(255, 0, 0);
+
   Serial.begin(115200);
 
   while (!Serial); //Wait for the serial port to come online
@@ -134,11 +195,24 @@ void setup()
 
   if (DEBUG) nano.enableDebugging(Serial);
 
-  if (setupNano(115200) == false) //Configure nano to run at baud rate
+  while (setupNano(38400) == false) //Configure nano to run at baud rate
   {
     Serial.println(F("Module failed to respond. Please check wiring."));
-    while (1); //Freeze!
-  }
+    rfidConnected = false;
+    // while (1); //Freeze!
+  } 
+
+    rfidConnected = true;
+    xTaskCreatePinnedToCore(
+    blinkLED,
+    "Blink LED",
+    3000,
+    NULL,
+    2,
+    NULL,
+    CONFIG_ARDUINO_RUNNING_CORE
+    );
+  
 
   nano.setRegion(NANOREGION); //Set to the right region
 
@@ -156,6 +230,18 @@ std::string mac = WiFi.macAddress().c_str();
 
 void loop()
 {
+  if (millis() >= hold + ledStart) {
+    if (rfidConnected) {
+      if (WiFi.status() == WL_CONNECTED) {
+        setColor(0, 255, 0);
+      } else {
+        blinkColor(0, 0, 255, 1000);
+      }
+    }
+    else blinkColor(255, 0, 0, 1000);
+  }
+  
+
   if (millis() % 10000 == 0) {
     if (!syncTimeWithServer()) Serial.println("unable to sync with server");
   }
@@ -169,6 +255,7 @@ void loop()
     }
     else if (responseType == RESPONSE_IS_TAGFOUND) // we have found a tag!
     {
+      
       ss.str("");
       //If we have a full record we can pull out the fun bits
       int rssi = nano.getTagRSSI(); //Get the RSSI for this tag read
@@ -190,6 +277,12 @@ void loop()
         last_seen[id] = millis();
         return;
       }
+
+      // if (millis() >= hold + ledStart) {
+      //   setColor(255, 255, 255);
+      //   hold = 350;
+      //   ledStart = millis();
+      // }
 
       // for(const auto& elem : last_seen)
       // {
@@ -264,7 +357,7 @@ void printLocalTime()
 
 void sendToHTTP(std::string id, std::string scannerID) {
 
-  http.begin(client, "http://10.0.0.5:5000/post-data");
+  http.begin(client, "http://10.0.0.4:5000/post-data");
   http.addHeader("Content-Type", "application/json");
   
   // const size_t CAPACITY = JSON_OBJECT_SIZE(1);
@@ -283,6 +376,9 @@ void sendToHTTP(std::string id, std::string scannerID) {
     Serial.println(response);
   } else {
     Serial.println("Error sending request");
+    setColor(255, 0, 0);
+    hold = 500;
+    ledStart = millis();
   }
   http.end();
 }
@@ -291,7 +387,7 @@ bool syncTimeWithServer() {
   if (WiFi.status() != WL_CONNECTED) return false;
   StaticJsonDocument<96> doc;
   unsigned long startTime = millis();
-  http.begin("http://10.0.0.5:5000/get-time");
+  http.begin("http://10.0.0.4:5000/get-time");
   int httpCode = http.GET();
   if (httpCode == HTTP_CODE_OK) {
     String response = http.getString();
