@@ -62,8 +62,12 @@ bool RFIDWorking = false;
 //****** END GLOBAL FLAG VARIABLES ****//
 
 
-//*********WIFI ***********//
+//*********WIFI***********//
 #define WIFI_TIMEOUT_MS 30000
+#define WEB_SERVER_URL "10.0.0.138:5000"
+
+const String getTimeURL = (std::string("http://") + WEB_SERVER_URL + "/get-time").c_str();
+const String postTagURL = (std::string("http://") + WEB_SERVER_URL + "/post-tag").c_str();
 
 HTTPClient http;
 WiFiClient client;
@@ -152,7 +156,7 @@ void syncTimeWithServer() {
   
   unsigned long startTime = millis();
   
-  http.begin("http://10.0.0.4:5000/get-time");
+  http.begin(getTimeURL);
   
   int httpCode = http.GET();
   
@@ -291,9 +295,6 @@ void runLED(void * parameters) {
     else blinkLED(255, 0, 0, 1000);
 
     vTaskDelay(pdMS_TO_TICKS(LED_LOOP_DELAY)); // loop delay to prevent watchdog hanging  
-
-    // Serial.println("blinkLED");
-    // Serial.println(uxTaskGetStackHighWaterMark(NULL));
   }
 }
 //***************END LED STUFF*****************//
@@ -321,14 +322,12 @@ void sendTagQueue(void * parameters) {
     }
     vTaskDelay(pdMS_TO_TICKS(LED_LOOP_DELAY)); // loop delay to prevent watchdog hanging
 
-    // Serial.println("SendTagQueue");
-    // Serial.println(uxTaskGetStackHighWaterMark(NULL));    
   }
 }
 
 bool sendToHTTP(std::string id, std::string ts) {
 
-  http.begin(client, "http://10.0.0.4:5000/post-data");
+  http.begin(client, postTagURL);
 
   http.addHeader("Content-Type", "application/json");
   
