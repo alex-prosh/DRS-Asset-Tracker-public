@@ -1,196 +1,132 @@
 import 'package:flutter/material.dart';
 import 'mainpage.dart';
 
-void main() => runApp(const LoginApp());
+void main() => runApp(const MyApp());
 
-class LoginApp extends StatelessWidget {
-  const LoginApp();
+class MyApp extends StatelessWidget {
+    const MyApp({Key? key}) : super(key: key);
 
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      routes: {
-        '/': (context) => const LoginScreen(),
-        '/mainpage': (context) => const MainScreen(),
-      },
-    );
-  }
-}
+    static const String _title = 'Login Screen';
 
-class LoginScreen extends StatelessWidget {
-  const LoginScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.grey[200],
-      body: Center(
-        child: SizedBox(
-          width: 400,
-          child: Card(
-            child: LoginForm(),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class MainScreen extends StatelessWidget {
-  const MainScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child:
-            Text('Welcome!', style: Theme.of(context).textTheme.displayMedium),
-      ),
-    );
-  }
-}
-
-class LoginForm extends StatefulWidget {
-  @override
-  State<LoginForm> createState() => _LoginFormState();
-}
-
-class _LoginFormState extends State<LoginForm> {
-  final _emailTextController = TextEditingController();
-  final _passwordTextController = TextEditingController();
-
-  double _formProgress = 0;
-
-  void _updateFormProgress() {
-    var progress = 0.0;
-    final controllers = [
-      _emailTextController,
-      _passwordTextController
-    ];
-
-    for (final controller in controllers) {
-      if (controller.value.text.isNotEmpty) {
-        progress += 1 / controllers.length;
-      }
+    @override
+    Widget build(BuildContext context) {
+        return MaterialApp(
+            title: _title,
+            home: Scaffold(
+                appBar: AppBar(title: const Text(_title),backgroundColor: Colors.red),
+                body: const MyStatefulWidget(),
+            ),
+        );
     }
-
-    setState(() {
-      _formProgress = progress;
-    });
-  }
-
-  void _showMainScreen() {
-    Navigator.of(context).pushNamed('/mainpage');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Form(
-      onChanged: _updateFormProgress,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedProgressIndicator(value: _formProgress),
-          Text('Login', style: Theme.of(context).textTheme.headlineMedium),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: TextFormField(
-              controller: _emailTextController,
-              decoration: const InputDecoration(hintText: 'email'),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: TextFormField(
-              controller: _passwordTextController,
-              decoration: const InputDecoration(hintText: 'password'),
-            ),
-          ),
-          TextButton(
-            style: ButtonStyle(
-              foregroundColor: MaterialStateProperty.resolveWith(
-                  (Set<MaterialState> states) {
-                return states.contains(MaterialState.disabled)
-                    ? null
-                    : Colors.white;
-              }),
-              backgroundColor: MaterialStateProperty.resolveWith(
-                  (Set<MaterialState> states) {
-                return states.contains(MaterialState.disabled)
-                    ? null
-                    : Colors.blue;
-              }),
-            ),
-            onPressed: _formProgress == 1 ? _showMainScreen : null,
-            child: const Text('Login'),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
-class AnimatedProgressIndicator extends StatefulWidget {
-  final double value;
+class MyStatefulWidget extends StatefulWidget {
+    const MyStatefulWidget({Key? key}) : super(key: key);
 
-  const AnimatedProgressIndicator({
-    required this.value,
-  });
-
-  @override
-  State<AnimatedProgressIndicator> createState() {
-    return _AnimatedProgressIndicatorState();
-  }
+    @override
+    State createState() => _MyStatefulWidgetState();
 }
 
-class _AnimatedProgressIndicatorState extends State<AnimatedProgressIndicator>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<Color?> _colorAnimation;
-  late Animation<double> _curveAnimation;
+class _MyStatefulWidgetState extends State {
+    TextEditingController nameController = TextEditingController();
+    TextEditingController passwordController = TextEditingController();
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 1200),
-      vsync: this,
-    );
+    @override
+    Widget build(BuildContext context) {
+        return Padding(
+            padding: const EdgeInsets.all(10),
+            child: ListView(
+                children: [
+                    Container(
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.all(10),
+                        child: const Text(
+                            'DRS Asset Tracking',
+                            style: TextStyle(
+                                color: Colors.redAccent,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 30),
+                        )),
+                    Container(
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.all(10),
+                        child: const Text(
+                            'Log in',
+                            style: TextStyle(fontSize: 20),
+                        )),
+                    Container(
+                        padding: const EdgeInsets.all(10),
+                        child: TextField(
+                            controller: nameController,
+                            decoration: const InputDecoration(
+                                border: OutlineInputBorder(),
+                                labelText: 'Email',
+                            ),
+                        ),
+                    ),
+                    Container(
+                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                        child: TextField(
+                            obscureText: true,
+                            controller: passwordController,
+                            decoration: const InputDecoration(
+                                border: OutlineInputBorder(),
+                                labelText: 'Password',
+                            ),
+                        ),
+                    ),
+                    TextButton(
+                        onPressed: () {
+                            //forgot password screen
+                        },
+                        child: const Text('Forgot Password',
+                            style: TextStyle(
+                                color: Colors.redAccent
+                            ),
+                        ),
+                    ),
+                    Container(
+                        height: 50,
+                        padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
+                        color: Colors.redAccent,
+                        child: ElevatedButton(
+                            child: const Text(
+                                'Login',
+                                    style: TextStyle(
+                                        color: Colors.white
+                                    ),
+                            ),
 
-    final colorTween = TweenSequence([
-      TweenSequenceItem(
-        tween: ColorTween(begin: Colors.red, end: Colors.orange),
-        weight: 1,
-      ),
-      TweenSequenceItem(
-        tween: ColorTween(begin: Colors.orange, end: Colors.yellow),
-        weight: 1,
-      ),
-      TweenSequenceItem(
-        tween: ColorTween(begin: Colors.yellow, end: Colors.green),
-        weight: 1,
-      ),
-    ]);
-
-    _colorAnimation = _controller.drive(colorTween);
-    _curveAnimation = _controller.drive(CurveTween(curve: Curves.easeIn));
-  }
-
-  @override
-  void didUpdateWidget(oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _controller.animateTo(widget.value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) => LinearProgressIndicator(
-        value: _curveAnimation.value,
-        valueColor: _colorAnimation,
-        backgroundColor: _colorAnimation.value?.withOpacity(0.4),
-      ),
-    );
-  }
+                            onPressed: () {
+                                print(nameController.text);
+                                print(passwordController.text);
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (context) => const MainApp())
+            );
+                            },
+                        )
+                    ),
+                    Row(
+                        children: [
+                            const Text('Does not have account?'),
+                            TextButton(
+                                child: const Text(
+                                    'Sign in',
+                                    style: TextStyle(
+                                        fontSize: 20,
+                                        color: Colors.redAccent
+                                    ),
+                                ),
+                                onPressed: () {
+                                    //signup screen
+                                },
+                            )
+                        ],
+                        mainAxisAlignment: MainAxisAlignment.center,
+                    ),
+                ],
+            )
+        );
+    }
 }

@@ -3,10 +3,10 @@ import 'loginpage.dart';
 
 void main() => runApp(const MyApp());
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class MainApp extends StatelessWidget {
+  const MainApp({super.key});
 
-  static const String _title = 'Flutter Code Sample';
+  static const String _title = 'DRS Asset Tracker';
 
   @override
   Widget build(BuildContext context) {
@@ -24,56 +24,66 @@ class MyStatefulWidget extends StatefulWidget {
   State<MyStatefulWidget> createState() => _MyStatefulWidgetState();
 }
 
-/// AnimationControllers can be created with `vsync: this` because of TickerProviderStateMixin.
-class _MyStatefulWidgetState extends State<MyStatefulWidget>
-    with TickerProviderStateMixin {
-  late TabController _tabController;
+class _MyStatefulWidgetState extends State<MyStatefulWidget> {
+  int _selectedIndex = 0;
+  static const TextStyle optionStyle =
+      TextStyle(fontSize: 30, fontWeight: FontWeight.bold);
+  static const List<Widget> _widgetOptions = <Widget>[
+    Text(
+      'Profile',
+      style: optionStyle,
+    ),
+    Text(
+      'Assets',
+      style: optionStyle,
+    ),
+    Text(
+      'Map',
+      style: optionStyle,
+    ),
+    Text(
+      'Events Log',
+      style: optionStyle,
+    )
+  ];
 
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+  void _onItemTapped(int index) { 
+    setState(() {
+      _selectedIndex = index;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('DRS Asset Tracker'),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const <Widget>[
-            Tab(
-              child: Text("Home"),
-            ),
-            Tab(
-              child: Text("Assets"), 
-            ),
-            Tab(
-              child: Text("History"), 
-            ),
-            Tab(
-              child: Text("Room Diagram"),
-            ),
-          ],
-        ),
+        title: const Text('BottomNavigationBar Sample'),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: const <Widget>[
-          Center(
-            child: Text("Welcome to DRS Asset Tracking!"),
+      body: Center(
+        child: _widgetOptions.elementAt(_selectedIndex),
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        items: const <BottomNavigationBarItem>[
+          BottomNavigationBarItem(
+            icon: Icon(Icons.account_circle),
+            label: 'Profile',
           ),
-          Center(
-            child: Text("[Table]"),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.business),
+            label: 'Assets',
           ),
-          Center(
-            child: Text("[Table]"),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.map),
+            label: 'Map',
           ),
-          Center(
-            child: Text("Pictures"),
-          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.receipt_long),
+            label: 'Events Log',
+          )
         ],
+        currentIndex: _selectedIndex,
+        selectedItemColor: Colors.amber[800],
+        onTap: _onItemTapped,
       ),
     );
   }
