@@ -1,0 +1,331 @@
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+import 'dart:math';
+import 'package:flutter/material.dart';
+
+void main() => runApp(MyApp());
+
+class MyApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'DRS Asset Tracking',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+      ),
+      home: HomePage(),
+      routes: {
+        '/home': (context) => HomePage(),
+        '/page1': (context) => Page1(),
+        '/page2': (context) => Page2(),
+        '/page3': (context) => Page3(),
+        '/page4': (context) => Page4(),
+      },
+    );
+  }
+}
+
+class HomePage extends StatefulWidget {
+  @override
+  _HomePageState createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  int _currentIndex = 0;
+
+  void _onTabTapped(int index) {
+    setState(() {
+      _currentIndex = index;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _currentIndex,
+        children: <Widget>[
+          Page1(), // Page 1
+          Page2(), // Page 2
+          Page3(), // Page 3
+          Page4(), // Page 4
+        ],
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        type: BottomNavigationBarType.fixed,
+        currentIndex: _currentIndex,
+        onTap: _onTabTapped,
+        items: [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.house),
+            label: 'Home',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.pageview),
+            label: 'Assets',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.notifications),
+            label: 'Events Log',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.map),
+            label: 'Map',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Placeholder pages for demonstration
+class Page1 extends StatefulWidget {
+  @override
+  _Page1State createState() => _Page1State();
+}
+
+class _Page1State extends State<Page1> with SingleTickerProviderStateMixin {
+  AnimationController? _controller;
+  late Animation<Offset> _animation;
+  late double _xOffset;
+  late double _yOffset;
+  late double _xVelocity;
+  late double _yVelocity;
+  final double _imageSize = 100.0;
+  final double _animationDuration = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _xOffset = 0;
+    _yOffset = 0;
+    _xVelocity = Random().nextDouble() * 10 - 5;
+    _yVelocity = Random().nextDouble() * 10 - 5;
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration(seconds: 2),
+    );
+    _animation = Tween<Offset>(
+      begin: Offset.zero,
+      end: Offset(_xVelocity, _yVelocity),
+    ).animate(
+      CurvedAnimation(
+        parent: _controller!,
+        curve: Curves.linear,
+      ),
+    )..addListener(() {
+        setState(() {
+          _xOffset += _animation.value.dx;
+          _yOffset += _animation.value.dy;
+        });
+        _checkForWallCollision();
+      });
+    _controller!.forward();
+  }
+
+  void _checkForWallCollision() {
+    if (_xOffset < 0) {
+      _xOffset = 0;
+      _xVelocity = _xVelocity.abs();
+    } else if (_xOffset + _imageSize > MediaQuery.of(context).size.width) {
+      _xOffset = MediaQuery.of(context).size.width - _imageSize;
+      _xVelocity = -_xVelocity.abs();
+    }
+    if (_yOffset < 0) {
+      _yOffset = 0;
+      _yVelocity = _yVelocity.abs();
+    } else if (_yOffset + _imageSize > MediaQuery.of(context).size.height) {
+      _yOffset = MediaQuery.of(context).size.height - _imageSize;
+      _yVelocity = -_yVelocity.abs();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller!.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('DRS Asset Tracking - Home Page'),
+        automaticallyImplyLeading: false,
+      ),
+      body: Center(
+        child: Stack(
+          children: [
+            Positioned(
+              left: _xOffset,
+              top: _yOffset,
+              child: Image.asset(
+                'assets/trollface.png',
+                width: _imageSize,
+                height: _imageSize,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class Page2 extends StatefulWidget {
+  @override
+  _Page2State createState() => _Page2State();
+}
+
+class _Page2State extends State<Page2> {
+  List<Map> _data = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchDataFromDatabase();
+  }
+
+  Future<void> _fetchDataFromDatabase() async {
+    final database = await openDatabase(
+      'my_database.db',
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute('CREATE TABLE my_table (id INTEGER PRIMARY KEY, name TEXT)');
+      },
+    );
+
+    final List<Map<String, dynamic>> result = await database.query('my_table');
+
+    setState(() {
+      _data = result;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Table from SQL Database'),
+      ),
+      body: DataTable(
+        columns: [
+          DataColumn(label: Text('ID')),
+          DataColumn(label: Text('Name')),
+        ],
+        rows: _data.map((rowData) => DataRow(
+          cells: [
+            DataCell(Text(rowData['id'].toString())),
+            DataCell(Text(rowData['name'])),
+          ],
+        )).toList(),
+      ),
+    );
+  }
+}
+
+class Page3 extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('DRS Asset Tracking - Events Log'),
+        automaticallyImplyLeading: false,
+      ),
+      body: Center(
+        child: Text('[Events Log Table]')
+      ),
+    );
+  }
+}
+
+
+class Page4 extends StatefulWidget {
+  @override
+  _Page4State createState() => _Page4State();
+}
+
+class _Page4State extends State<Page4> {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Search'),
+        centerTitle: true,
+      ),
+      body: Stack(
+        children: [
+          StatefulRectangle(horizontalPosition: 350, verticalPosition: 100, width:200, height:100, id: 1),
+          StatefulRectangle(horizontalPosition: 550, verticalPosition: 100, width:200, height:100, id: 2),
+          StatefulRectangle(horizontalPosition: 750, verticalPosition: 100, width:200, height:100, id: 3),
+          Positioned(
+            left: 8,
+            right: 8,
+            top: 8,
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: 'Search',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8.0),
+                ),
+                prefixIcon: Icon(Icons.search),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class StatefulRectangle extends StatefulWidget {
+  final double horizontalPosition;
+  final double verticalPosition;
+  final double width; // new parameter
+  final double height; // new parameter
+  final int id;
+
+  bool _isChecked = false;
+
+  StatefulRectangle({
+    this.horizontalPosition = 0,
+    this.verticalPosition = 0,
+    this.width = 100, // default width
+    this.height = 70, // default height
+    required this.id,
+  });
+
+  void setIsChecked(bool newValue) {
+    _isChecked = newValue;
+  }
+
+  @override
+  _StatefulRectangleState createState() => _StatefulRectangleState();
+}
+
+class _StatefulRectangleState extends State<StatefulRectangle> {
+  void _togglePressed() {
+    setState(() {
+      widget._isChecked = !widget._isChecked;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: widget.horizontalPosition,
+      top: widget.verticalPosition,
+      child: GestureDetector(
+        onTap: _togglePressed,
+        child: Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            color: widget._isChecked ? Colors.green : Colors.grey,
+          ),
+          child: Center(child: Text('ID: ${widget.id}')),
+        ),
+      ),
+    );
+  }
+}
